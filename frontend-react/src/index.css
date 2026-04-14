@@ -1,0 +1,93 @@
+:root {
+  /* 币安风格配色 */
+  --bg-primary: #0b0e11;
+  --bg-secondary: #1e2329;
+  --bg-tertiary: #2b3139;
+  --bg-hover: #3d4550;
+
+  --border-color: #2b3139;
+  --border-light: #3d4550;
+
+  --text-primary: #eaecef;
+  --text-secondary: #848e9c;
+  --text-muted: #5e6673;
+
+  --buy-color: #0ecb81;
+  --buy-color-bg: rgba(14, 203, 129, 0.15);
+  --sell-color: #f6465d;
+  --sell-color-bg: rgba(246, 70, 93, 0.15);
+
+  --accent-color: #f0b90b;
+  --accent-color-bg: rgba(240, 185, 11, 0.15);
+
+  /* 字体 */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Roboto Mono', 'Fira Code', monospace;
+
+  /* 间距 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+
+  /* 圆角 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-family);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bg-hover);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4e5966;
+}
+
+/* 工具类 */
+.text-buy { color: var(--buy-color); }
+.text-sell { color: var(--sell-color); }
+.text-muted { color: var(--text-secondary); }
+.text-accent { color: var(--accent-color); }
+
+.bg-buy { background: var(--buy-color-bg); }
+.bg-sell { background: var(--sell-color-bg); }
+
+.font-mono { font-family: var(--font-mono); }
+
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.gap-1 { gap: var(--spacing-xs); }
+.gap-2 { gap: var(--spacing-sm); }
+.gap-3 { gap: var(--spacing-md); }

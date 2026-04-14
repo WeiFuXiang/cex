@@ -1,0 +1,99 @@
+.trades-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.page-header h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.page-stats {
+  display: flex;
+  gap: 24px;
+}
+
+.stat {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.stat .value {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.trades-table-container {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.trades-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.trades-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.trades-table td {
+  padding: 12px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.trades-table tbody tr:hover {
+  background: var(--bg-tertiary);
+}
+
+.time {
+  color: var(--text-secondary);
+}
+
+.price.buy { color: var(--buy-color); }
+.price.sell { color: var(--sell-color); }
+
+.quantity, .amount {
+  color: var(--text-primary);
+}
+
+.maker-tag {
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.maker-tag.buy {
+  background: var(--buy-color-bg);
+  color: var(--buy-color);
+}
+
+.maker-tag.sell {
+  background: var(--sell-color-bg);
+  color: var(--sell-color);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px !important;
+  color: var(--text-muted);
+}
