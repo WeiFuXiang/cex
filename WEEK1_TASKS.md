@@ -614,4 +614,92 @@ CANCELLED（已撤销）
 
 ---
 
-**祝你学习顺利！有问题随时问我 🚀**
+## 📝 代码评审反馈 (Order2/OrderBook2/MatchingEngine2)
+
+### ✅ 正确之处
+
+| 模块 | 优点 |
+|------|------|
+| **Order2** | `getRemaining()`、`isFilled()`、`addFilled()` 逻辑正确 |
+| **OrderBook2** | 买盘降序、卖盘升序理解正确；`ConcurrentHashMap` 线程安全 |
+| **MatchingEngine2** | 撮合入口流程正确；市价单不检查价格直接吃单 |
+
+### ⚠️ 需要修正的 Bug
+
+**Bug 1: `matchLimitOrder` 对手盘找错了** (第 123 行)
+
+```java
+// ❌ 错误
+Map<BigDecimal, List<Order2>> oppositeBook = 
+    order.getSide().equals(OrderSide.BUY) ? orderbook.getBids() : orderbook.getAsks();
+
+// ✅ 正确：买单找卖盘 (asks)，卖单找买盘 (bids)
+Map<BigDecimal, List<Order2>> oppositeBook = 
+    order.getSide().equals(OrderSide.BUY) ? orderbook.getAsks() : orderbook.getBids();
+```
+
+**Bug 2: 市价单 `setFilled` 逻辑错误** (第 102 行)
+
+```java
+// ❌ 错误
+matchResult.setFilled(opposideBook.isEmpty());
+
+// ✅ 正确
+matchResult.setFilled(order.isFilled());
+```
+
+**Bug 3: 卖单价格检查条件错误** (第 142 行)
+
+```java
+// ❌ 错误
+if (order.getSide().equals(OrderSide.SELL) && price.compareTo(order.getPrice()) == 0) {
+    break;
+}
+
+// ✅ 正确：卖单价格 < 限价才停止
+if (order.getSide().equals(OrderSide.SELL) && price.compareTo(order.getPrice()) < 0) {
+    break;
+}
+```
+
+---
+
+## 📚 Day 4-7 核心代码学习
+
+### Day 4: 撮合引擎完整实现
+
+重点：修复上述 3 个 Bug，理解每一行撮合逻辑
+
+### Day 5: 前端订单提交与轮询
+
+重点：`api.ts` 下单接口、`TradePage.tsx` 轮询机制
+
+### Day 6: WebSocket 实时行情
+
+重点：币安 WebSocket 订阅、回调机制、自动重连
+
+### Day 7: 临摹核心代码
+
+手打以下代码加深理解：
+- `matchLimitOrder()` - 限价单撮合
+- `matchMarketOrder()` - 市价单撮合
+- `OrderBook.addOrder()` - 订单入池
+
+---
+
+## 🔑 核心代码清单
+
+| 文件 | 说明 | 优先级 |
+|------|------|--------|
+| `MatchingEngine.java` | 撮合引擎核心 | ⭐⭐⭐ |
+| `OrderBook.java` | 订单簿数据结构 | ⭐⭐⭐ |
+| `Order.java` | 订单实体 | ⭐⭐ |
+| `Trade.java` | 成交记录 | ⭐⭐ |
+| `MatchResult.java` | 撮合结果 | ⭐⭐ |
+| `TradingController.java` | REST API 接口 | ⭐⭐ |
+| `api.ts` | 前端 API 调用 | ⭐⭐ |
+| `websocket.ts` | WebSocket 行情 | ⭐⭐ |
+
+---
+
+*最后更新：2026-04-15 | weijia*

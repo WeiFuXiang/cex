@@ -85,16 +85,4 @@ public class OrderBook2 {
     }
 
 
-    /**
-     * 匹配市价单
-     * @param order
-     * @return
-     */
-    public MatchResult matchMarketOrder(Order2 order) {
-        return null;
-    }
-
-    public MatchResult matchLimitOrder(Order2 order) {
-        return null;
-    }
 }

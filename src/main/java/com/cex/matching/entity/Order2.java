@@ -44,8 +44,8 @@ public class Order2 {
         return filled.compareTo(quantity) >= 0;
     }
 
-    public void addFilled(BigDecimal amount) {
-        this.filled = this.filled.add(amount);
+    public void addFilled(BigDecimal count) {
+        this.filled = this.filled.add(count);
         if (isFilled()) {
             this.status = OrderStatus.FILLED;
         } else if (this.filled.compareTo(BigDecimal.ZERO) > 0) {
