@@ -127,6 +127,263 @@ for (BigDecimal price : prices) {
   成交 3: 0.2 BTC @ 50020
   总成交：1.0 BTC，总金额：50009 USDT
 ```
+/**
+* 撮合引擎 - 核心服务
+*
+* 撮合原则：
+* 1. 价格优先：买单价高优先，卖单价低优先
+* 2. 时间优先：同价格先下单优先（FIFO）
+     */
+     @Service
+     public class MatchingEngine {
+
+// ========== 数据存储 ==========
+
+// 所有交易对的订单簿
+private final Map<String, OrderBook> orderBooks = new ConcurrentHashMap<>();
+
+// 订单存储（用于查询和撤单）
+private final Map<String, Order> orders = new ConcurrentHashMap<>();
+
+// 成交历史
+private final List<Trade> tradeHistory = new CopyOnWriteArrayList<>();
+
+// ========== 核心入口方法 ==========
+
+/**
+   * 提交订单 - 所有订单的入口
+     */
+     public MatchResult submitOrder(Order order) {
+     // 1. 获取或创建订单簿
+     OrderBook book = getOrderBook(order.getSymbol());
+
+     // 2. 根据类型执行撮合
+     MatchResult result;
+     if (order.getType() == OrderType.MARKET) {
+     result = matchMarketOrder(book, order);
+     } else {
+     result = matchLimitOrder(book, order);
+     }
+
+     // 3. 未完全成交的限价单，挂入订单簿
+     if (!result.isFilled() && order.getType() == OrderType.LIMIT) {
+     book.addOrder(order);
+     orders.put(order.getOrderId(), order);
+     }
+
+     // 4. 记录成交
+     if (result.hasTrades()) {
+     tradeHistory.addAll(result.getTrades());
+     }
+
+     return result;
+     }
+
+// ========== 限价单撮合（重点！）==========
+
+/**
+   * 限价单撮合逻辑 - 核心中的核心
+   *
+   * 步骤：
+   * 1. 找对手盘（买单找卖盘，卖单找买盘）
+   * 2. 按价格顺序遍历
+   * 3. 检查价格是否满足
+   * 4. 逐个撮合
+        */
+        private MatchResult matchLimitOrder(OrderBook book, Order order) {
+        MatchResult result = new MatchResult();
+        result.setOrderId(order.getOrderId());
+
+   // 步骤 1：找对手盘
+   // 关键：买单找 asks，卖单找 bids
+   Map<BigDecimal, List<Order>> oppositeBook =
+   order.getSide() == OrderSide.BUY ? book.getAsks() : book.getBids();
+
+   // 步骤 2：决定价格遍历顺序
+   // 买单：从低到高（先买便宜的）
+   // 卖单：从高到低（先卖贵的）
+   List<BigDecimal> prices;
+   if (order.getSide() == OrderSide.BUY) {
+   prices = oppositeBook.keySet().stream().sorted().toList();
+   } else {
+   prices = oppositeBook.keySet().stream()
+   .sorted((a, b) -> b.compareTo(a))  // 降序
+   .toList();
+   }
+
+   // 步骤 3：遍历每个价格档位
+   for (BigDecimal price : prices) {
+   // 检查价格条件（限价单特有）
+   // 买单：卖价 > 我的限价 → 太贵了，停止
+   if (order.getSide() == OrderSide.BUY &&
+   price.compareTo(order.getPrice()) > 0) {
+   break;
+   }
+   // 卖单：买价 < 我的限价 → 太便宜了，停止
+   if (order.getSide() == OrderSide.SELL &&
+   price.compareTo(order.getPrice()) < 0) {
+   break;
+   }
+
+        // 检查是否完全成交
+        if (order.isFilled()) {
+            break;
+        }
+
+        // 步骤 4：与当前价格档位的订单逐个撮合
+        List<Order> ordersAtPrice = oppositeBook.get(price);
+        if (ordersAtPrice == null) continue;
+
+        for (int i = 0; i < ordersAtPrice.size() && !order.isFilled(); i++) {
+            Order opponent = ordersAtPrice.get(i);
+
+            // 执行撮合（调用 matchOrders）
+            Trade trade = matchOrders(order, opponent, price);
+            if (trade != null) {
+                result.addTrade(trade);
+                order.addFilled(trade.getQuantity());
+            }
+
+            // 对手单完全成交，从订单簿移除
+            if (opponent.isFilled()) {
+                ordersAtPrice.remove(i);
+                i--;  // 索引回退
+            }
+        }
+
+        // 清理空的价格档位
+        if (ordersAtPrice.isEmpty()) {
+            oppositeBook.remove(price);
+        }
+   }
+
+   // 设置结果状态
+   result.setFilled(order.isFilled());
+   result.setRemaining(order.getRemaining());
+
+   return result;
+   }
+
+// ========== 市价单撮合 ==========
+
+/**
+   * 市价单撮合逻辑
+   * 与限价单的区别：不检查价格，直接吃单
+     */
+     private MatchResult matchMarketOrder(OrderBook book, Order order) {
+     MatchResult result = new MatchResult();
+     result.setOrderId(order.getOrderId());
+
+     // 找对手盘
+     Map<BigDecimal, List<Order>> oppositeBook =
+     order.getSide() == OrderSide.BUY ? book.getAsks() : book.getBids();
+
+     // 排序（和限价单一样）
+     List<BigDecimal> prices = order.getSide() == OrderSide.BUY
+     ? oppositeBook.keySet().stream().sorted().toList()
+     : oppositeBook.keySet().stream()
+     .sorted((a, b) -> b.compareTo(a))
+     .toList();
+
+     // 遍历撮合
+     for (BigDecimal price : prices) {
+     // 市价单唯一停止条件：完全成交
+     if (order.isFilled()) {
+     break;
+     }
+
+          List<Order> ordersAtPrice = oppositeBook.get(price);
+          if (ordersAtPrice == null || ordersAtPrice.isEmpty()) {
+              continue;
+          }
+
+          for (int i = 0; i < ordersAtPrice.size() && !order.isFilled(); i++) {
+              Order opponent = ordersAtPrice.get(i);
+              Trade trade = matchOrders(order, opponent, price);
+              if (trade != null) {
+                  result.addTrade(trade);
+                  order.addFilled(trade.getQuantity());
+              }
+
+              if (opponent.isFilled()) {
+                  ordersAtPrice.remove(i);
+                  i--;
+              }
+          }
+
+          if (ordersAtPrice.isEmpty()) {
+              oppositeBook.remove(price);
+          }
+     }
+
+     result.setFilled(order.isFilled());
+     result.setRemaining(order.getRemaining());
+
+     return result;
+     }
+
+// ========== 执行撮合（最小单元）==========
+
+/**
+   * 订单撮合 - 最小交易单元
+   *
+   * 核心逻辑：
+   * 1. 计算可成交数量 = min(Taker 剩余，Maker 剩余)
+   * 2. 成交价 = Maker 的价格
+   * 3. 更新双方订单状态
+        */
+        private Trade matchOrders(Order taker, Order maker, BigDecimal price) {
+        // 计算双方剩余数量
+        BigDecimal takerRemaining = taker.getRemaining();
+        BigDecimal makerRemaining = maker.getRemaining();
+
+   // 可成交数量 = 取较小值
+   BigDecimal quantity = takerRemaining.min(makerRemaining);
+
+   if (quantity.compareTo(BigDecimal.ZERO) <= 0) {
+   return null;  // 无法成交
+   }
+
+   // 创建成交记录
+   Trade trade = Trade.create(
+   taker.getSymbol(),
+   taker.getOrderId(), taker.getUserId(),
+   maker.getOrderId(), maker.getUserId(),
+   price, quantity  // 注意：quantity 是币的数量
+   );
+
+   // 更新双方订单状态
+   taker.addFilled(quantity);
+   maker.addFilled(quantity);
+
+   return trade;
+   }
+
+// ========== 辅助方法 ==========
+
+public OrderBook getOrderBook(String symbol) {
+return orderBooks.computeIfAbsent(symbol, k -> new OrderBook(symbol));
+}
+
+public boolean cancelOrder(String orderId) {
+Order order = orders.get(orderId);
+if (order == null || order.isFilled()) {
+return false;
+}
+OrderBook book = getOrderBook(order.getSymbol());
+book.removeOrder(order);
+orders.remove(orderId);
+order.setStatus(OrderStatus.CANCELLED);
+return true;
+}
+
+public Order getOrder(String orderId) {
+return orders.get(orderId);
+}
+}
+
+
+
 
 ---
 
